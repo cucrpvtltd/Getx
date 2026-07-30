@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rabbit Coin Tap Game</title>
+
+    <!-- Monetag SDK -->
+    <script src='//libtl.com/sdk.js' data-zone='11453123' data-sdk='show_11453123'></script>
+
+    <!-- Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK (Version 9 Compatibility Mode) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: radial-gradient(circle at center, #0f172a 0%, #05070a 100%);
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Error Banner Override */
+        div[class*="telegram"], .tg-error, #telegram-error-widget, [class*="error-banner"], [style*="red"] {
+            display: none !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+            visibility: hidden !important;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 440px;
+            height: 94vh;
+            background-color: #0b0f17;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            padding: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.95), 0 0 30px rgba(37, 99, 235, 0.15);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            will-change: transform;
+        }
+
+        .content-area {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 10px;
+            padding-right: 2px;
+            scroll-behavior: smooth;
+        }
+
+        .content-area::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Header User Info */
+        .user-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #121824;
+            padding: 8px 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-bottom: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+        }
+
+        .user-profile-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .avatar-container {
+            position: relative;
+            width: 36px;
+            height: 36px;
+            cursor: pointer;
+        }
+
+        .user-avatar-img {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 1.5px solid #3b82f6;
+            object-fit: cover;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+        }
+
+        .avatar-edit-overlay {
+            position: absolute;
+            bottom: -2px;
+            right: -2px;
+            background: #2563eb;
+            color: #fff;
+            border-radius: 50%;
+            width: 14px;
+            height: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.55rem;
+            border: 1px solid #0b0f17;
+        }
+
+        .user-profile-name {
+            font-size: 0.95rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-tick {
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .status-tick:active {
+            transform: scale(1.2);
+        }
+
+        /* Tick Colors */
+        .tick-white { color: #ffffff; filter: drop-shadow(0 0 4px #ffffff); }
+        .tick-blue { color: #3b82f6; filter: drop-shadow(0 0 4px #3b82f6); }
+        .tick-red { color: #ef4444; filter: drop-shadow(0 0 4px #ef4444); }
+        .tick-golden { color: #f0b90b; filter: drop-shadow(0 0 4px #f0b90b); }
+
+        /* Top Bar Stats (ONLY IN HOME) */
+        .top-bar {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .stat-box {
+            background: #121824;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 8px 4px;
+            text-align: center;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        .stat-label {
+            font-size: 0.65rem;
+            color: #8fa0b5;
+            font-weight: 600;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+
+        .orange { color: #f0b90b; }
+        .blue { color: #3b82f6; }
+        .green { color: #10b981; }
+
+        /* Main Coin Display (ONLY IN HOME) */
+        .main-display {
+            text-align: center;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #121824;
+            padding: 8px 16px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .coin-icon-img {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1px solid #f0b90b;
+            box-shadow: 0 0 10px rgba(240, 185, 11, 0.3);
+        }
+
+        .coin-balance {
+            font-size: 2.2rem;
+            font-weight: 800;
+            margin-left: 10px;
+            color: #ffffff;
+            letter-spacing: 0.5px;
+        }
+
+        /* Level and Progress Bar (ONLY IN HOME) */
+        .level-container {
+            margin-bottom: 12px;
+        }
+
+        .level-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.82rem;
+            margin-bottom: 4px;
+            color: #8fa0b5;
+            font-weight: 600;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background-color: #06090e;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .progress {
+            height: 100%;
+            background: linear-gradient(90deg, #2563eb, #10b981);
+            width: 0%;
+            transition: width 0.3s ease-out;
+            border-radius: 8px;
+        }
+
+        /* Round Tap Area */
+        .click-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 12px 0;
+            position: relative;
+            touch-action: manipulation;
+        }
+
+        .character-img {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            object-fit: cover;
+            object-position: 50% 18%;
+            background: #0d121c;
+            border: 5px solid #2563eb;
+            box-shadow: 0 0 35px rgba(37, 99, 235, 0.4), inset 0 0 20px rgba(0,0,0,0.8);
+            cursor: pointer;
+            -webkit-user-drag: none;
+            transition: transform 0.06s cubic-bezier(0, 0, 0.2, 1);
+            will-change: transform;
+        }
+
+        .character-img:active {
+            transform: scale(0.92);
+        }
+
+        /* Floating Text Animation */
+        .floating-text {
+            position: absolute;
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #f0b90b;
+            pointer-events: none;
+            animation: floatUp 0.7s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+            z-index: 99;
+            will-change: transform, opacity;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.8); }
+            50% { opacity: 1; transform: translate3d(0, -35px, 0) scale(1.2); }
+            100% { opacity: 0; transform: translate3d(0, -75px, 0) scale(1); }
+        }
+
+        /* Energy Section & Boost Timer */
+        .energy-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 0 4px;
+        }
+
+        .energy-text {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .boost-btn {
+            background: #1a2232;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            color: #f59e0b;
+            padding: 8px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.88rem;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.15);
+            transition: transform 0.1s ease;
+        }
+
+        .boost-btn:disabled {
+            background: #0f141d;
+            color: #64748b;
+            border-color: rgba(255, 255, 255, 0.05);
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* Fixed Navigation Bar */
+        .bottom-nav {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            background: #121824;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 8px 4px;
+            text-align: center;
+            margin-top: auto;
+            z-index: 100;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+        }
+
+        .nav-item {
+            cursor: pointer;
+            padding: 6px 0;
+            font-size: 0.72rem;
+            color: #8fa0b5;
+            border-radius: 10px;
+            transition: all 0.15s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .nav-item i { font-size: 1.1rem; }
+
+        .nav-item.active {
+            background: #2563eb;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+        }
+
+        /* Pages System */
+        .page { display: none; }
+        .page.active { display: block; }
+        .page h2 { color: #ffffff; margin-bottom: 12px; font-size: 1.2rem; }
+
+        /* SPIN WHEEL */
+        .spin-wrapper {
+            background: #121824;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 20px 16px;
+            margin-bottom: 16px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+        }
+
+        #wheel-container {
+            position: relative;
+            width: 230px;
+            height: 230px;
+            margin: 18px auto;
+        }
+
+        #wheel-pointer {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 14px solid transparent;
+            border-right: 14px solid transparent;
+            border-top: 24px solid #10b981;
+            z-index: 20;
+            filter: drop-shadow(0 4px 10px rgba(16, 185, 129, 0.8));
+        }
+
+        #wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 4px solid #1e293b;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.8), 0 0 15px rgba(37, 99, 235, 0.25);
+            transition: transform 4s cubic-bezier(0.15, 0.85, 0.35, 1.05);
+            position: relative;
+            overflow: hidden;
+            background: conic-gradient(
+                #dc2626 0deg 45deg,
+                #d97706 45deg 90deg,
+                #7c3aed 90deg 135deg,
+                #9333ea 135deg 180deg,
+                #ea580c 180deg 225deg,
+                #16a34a 225deg 270deg,
+                #2563eb 270deg 315deg,
+                #0891b2 315deg 360deg
+            );
+        }
+
+        .wheel-slice-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50%;
+            height: 30px;
+            margin-top: -15px;
+            transform-origin: 0% 50%;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            padding-right: 22px;
+            font-weight: 800;
+            font-size: 1.05rem;
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        .spin-btn {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 13px 30px;
+            border-radius: 14px;
+            cursor: pointer;
+            margin: 12px auto 0;
+            font-size: 1rem;
+            font-weight: 800;
+            display: block;
+            width: 85%;
+            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
+            transition: all 0.2s ease;
+        }
+
+        .spin-btn:active {
+            transform: scale(0.97);
+        }
+
+        .spin-btn:disabled {
+            background: #0f141d;
+            color: #64748b;
+            border-color: rgba(255, 255, 255, 0.05);
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* DAILY LOGIN REWARDS GRID */
+        .daily-login-section {
+            background: #121824;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 12px;
+            margin-bottom: 16px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .login-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 4px;
+        }
+
+        .login-day-card {
+            background: #0b0f17;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 8px 4px;
+            text-align: center;
+            font-size: 0.72rem;
+            position: relative;
+        }
+
+        .login-day-card.claimed {
+            border-color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .login-day-card.active-day {
+            border-color: #f0b90b;
+            box-shadow: 0 0 10px rgba(240, 185, 11, 0.2);
+        }
+
+        /* FLIP CARD GAME */
+        .flip-section {
+            background: #121824;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .flip-card {
+            height: 75px;
+            background: #1a2332;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .flip-card.disabled {
+            background: #0b0f17;
+            color: #475569;
+            border-color: rgba(255, 255, 255, 0.05);
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .flip-card.flipped {
+            background: #10b981;
+            border-color: #34d399;
+            transform: rotateY(180deg);
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);
+        }
+
+        /* WALLET SYSTEM WITH BTM DISPLAY & USDT CALCULATION */
+        .wallet-card {
+            background: linear-gradient(180deg, #121824 0%, #0d121c 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 24px 18px;
+            text-align: center;
+            margin-top: 10px;
+            margin-bottom: 24px;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7);
+        }
+
+        .wallet-balance-title {
+            font-size: 0.8rem;
+            color: #8fa0b5;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .wallet-balance-amount {
+            font-size: 2.3rem;
+            font-weight: 800;
+            color: #38bdf8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .wallet-balance-amount i {
+            color: #38bdf8;
+            font-size: 1.8rem;
+        }
+
+        .wallet-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #0b0f17;
+            padding: 12px 16px;
+            border-radius: 12px;
+            margin-top: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .wallet-row span {
+            font-size: 0.85rem;
+            color: #8fa0b5;
+            font-weight: 600;
+        }
+
+        .wallet-row strong {
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+
+        .wallet-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .wallet-btn {
+            background: #121824;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+            padding: 14px 12px;
+            border-radius: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            transition: all 0.15s ease;
+        }
+
+        .wallet-btn i {
+            font-size: 1rem;
+        }
+
+        .btn-deposit i {
+            color: #10b981;
+        }
+
+        .btn-withdraw i {
+            color: #ef4444;
+        }
+
+        .wallet-btn:active {
+            transform: scale(0.97);
+            border-color: #2563eb;
+        }
+
+        /* MARKET PAGE */
+        .market-item {
+            background: #121824;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.88);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            border-radius: 24px;
+            backdrop-filter: blur(6px);
+        }
+
+        .modal-card {
+            background: #121824;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 24px;
+            text-align: center;
+            max-width: 82%;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8);
+        }
+
+        .task-item {
+            background: #121824;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .task-btn {
+            background: #2563eb;
+            border: none;
+            color: #ffffff;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .task-btn.claimed-btn {
+            background: #10b981;
+        }
+
+        .task-btn:disabled {
+            background: #0f141d;
+            color: #64748b;
+            cursor: not-allowed;
+        }
+
+        .lock-notice-text {
+            font-size: 0.78rem;
+            color: #ef4444;
+            margin-top: 8px;
+            font-weight: 600;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Hidden file input for custom profile avatar -->
+        <input type="file" id="avatarFileInput" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)">
+
+        <!-- Scrollable Top Content Area -->
+        <div class="content-area">
+
+            <!-- Header User Profile -->
+            <div class="user-header">
+                <div class="user-profile-left">
+                    <div class="avatar-container" onclick="triggerAvatarUpload()" title="Click to change profile photo">
+                        <img src="https://user18185.na.imgto.link/public/20260729/1000003362.avif" alt="User Photo" class="user-avatar-img" id="userAvatarImg">
+                        <div class="avatar-edit-overlay"><i class="fa-solid fa-pen"></i></div>
+                    </div>
+                    <div class="user-profile-name">
+                        <span id="displayUserName">Gamer</span>
+                        <!-- Interactive Dynamic Status Tick -->
+                        <i class="fa-solid fa-circle-check status-tick tick-white" id="userStatusTick" onclick="showStatusModal()"></i>
+                    </div>
+                </div>
+                <div style="font-size:0.75rem; color:#8fa0b5; font-weight:700;" id="userRankTitle">Bronze</div>
+            </div>
+
+            <!-- HOME PAGE -->
+            <div id="home-page" class="page active">
+                
+                <!-- Top Stats -->
+                <div class="top-bar">
+                    <div class="stat-box">
+                        <div class="stat-label orange">Earn per tap</div>
+                        <div class="stat-value" id="earnPerTap">+2</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label blue">Coins to level</div>
+                        <div class="stat-value" id="coinsToLevelUp">10K</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label green">Profit/hour</div>
+                        <div class="stat-value" id="profitPerHour">+100</div>
+                    </div>
+                </div>
+
+                <!-- Main Coin Display -->
+                <div class="main-display">
+                    <img src="https://user18185.na.imgto.link/public/20260729/1000003362.avif" alt="Rabbit Coin" class="coin-icon-img">
+                    <span class="coin-balance" id="coinBalance">0</span>
+                </div>
+
+                <!-- Level Info & Progress Bar -->
+                <div class="level-container">
+                    <div class="level-info">
+                        <span id="levelName">Bronze</span>
+                        <span>Level <span id="levelNum">1</span>/7</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress" id="progressBar"></div>
+                    </div>
+                </div>
+
+                <div class="click-area" id="clickArea">
+                    <img src="https://user18185.na.imgto.link/public/20260729/1000003362.avif" alt="Rabbit Character" class="character-img" id="hamsterImg">
+                </div>
+
+                <div class="energy-container">
+                    <div class="energy-text">
+                        <i class="fa-solid fa-bolt" style="color: #f0b90b;"></i>
+                        <span id="currentEnergy">1000</span> / <span id="maxEnergy">1000</span>
+                    </div>
+                    <button class="boost-btn" id="boostBtn" onclick="activateBoost()">
+                        <i class="fa-solid fa-rocket"></i> <span id="boostText">Boost</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TASK PAGE -->
+            <div id="task-page" class="page">
+                <h2>Watch Video Tasks (+20 Coins Each)</h2>
+                <div id="videoTasksContainer"></div>
+            </div>
+
+            <!-- MARKET PAGE -->
+            <div id="market-page" class="page">
+                <h2>Market & Exchange</h2>
+                
+                <div class="market-item" style="border: 1px solid rgba(37, 99, 235, 0.5);">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <img src="https://user18185.na.imgto.link/public/20260729/1000003362.avif" style="width:30px; height:30px; border-radius:50%;">
+                        <div>
+                            <strong>Rabbit Token Rate</strong>
+                            <div style="font-size:0.75rem; color:#8fa0b5;">10,000 Rabbit Token = 1 BTM</div>
+                        </div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="color:#38bdf8; font-weight:700;">1 BTM Coin</div>
+                        <div style="font-size:0.7rem; color:#10b981;">Rate: $0.02 USDT</div>
+                    </div>
+                </div>
+
+                <div class="market-item">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <i class="fa-solid fa-coins" style="color:#f0b90b; font-size:1.5rem; width:30px; text-align:center;"></i>
+                        <div>
+                            <strong>BTM Coin</strong>
+                            <div style="font-size:0.75rem; color:#8fa0b5;">BTM</div>
+                        </div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="color:#f0b90b; font-weight:700;">$0.02 USDT</div>
+                        <div style="font-size:0.7rem; color:#8fa0b5;">Per 1 BTM</div>
+                    </div>
+                </div>
+
+                <div class="market-item">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <i class="fa-solid fa-dollar-sign" style="color:#10b981; font-size:1.5rem; width:30px; text-align:center;"></i>
+                        <div>
+                            <strong>Tether USDT</strong>
+                            <div style="font-size:0.75rem; color:#8fa0b5;">USDT</div>
+                        </div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="font-weight:700;">$1.00 USDT</div>
+                        <div style="font-size:0.7rem; color:#8fa0b5;">Stablecoin</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EARN PAGE -->
+            <div id="earn-page" class="page">
+                <div class="spin-wrapper">
+                    <h3>Spin and Earn</h3>
+                    <div id="wheel-container">
+                        <div id="wheel-pointer"></div>
+                        <div id="wheel">
+                            <div class="wheel-slice-label" style="transform: rotate(22.5deg);">1</div>
+                            <div class="wheel-slice-label" style="transform: rotate(67.5deg);">8</div>
+                            <div class="wheel-slice-label" style="transform: rotate(112.5deg);">7</div>
+                            <div class="wheel-slice-label" style="transform: rotate(157.5deg);">6</div>
+                            <div class="wheel-slice-label" style="transform: rotate(202.5deg);">5</div>
+                            <div class="wheel-slice-label" style="transform: rotate(247.5deg);">4</div>
+                            <div class="wheel-slice-label" style="transform: rotate(292.5deg);">3</div>
+                            <div class="wheel-slice-label" style="transform: rotate(337.5deg);">2</div>
+                        </div>
+                    </div>
+                    <button class="spin-btn" id="spinBtn" onclick="spinWheel()">Spin to Earn</button>
+                    <div class="lock-notice-text" id="spinLockNotice">Next Spin available in 24h</div>
+                </div>
+
+                <div class="daily-login-section">
+                    <h3 style="margin-bottom:8px; font-size:0.95rem;">30-Day Daily Login Rewards</h3>
+                    <div class="login-grid" id="loginGrid"></div>
+                </div>
+
+                <div class="flip-section">
+                    <h3 style="font-size:0.95rem;">Card Flip Bonus</h3>
+                    <p style="font-size:0.75rem; color:#8fa0b5;">Select 1 card every 24 hours to reveal bonus tokens!</p>
+                    <div class="cards-grid" id="cardsGrid">
+                        <div class="flip-card" id="flipCard1" onclick="flipCard(this)">?</div>
+                        <div class="flip-card" id="flipCard2" onclick="flipCard(this)">?</div>
+                        <div class="flip-card" id="flipCard3" onclick="flipCard(this)">?</div>
+                    </div>
+                    <div class="lock-notice-text" id="flipLockNotice">Next Flip available in 24h</div>
+                </div>
+            </div>
+
+            <!-- WALLET PAGE (BTM BALANCE AS MAIN & CALCULATED USDT DISPLAY) -->
+            <div id="wallet-page" class="page">
+                <h2>Wallet</h2>
+                <div class="wallet-card">
+                    <div class="wallet-balance-title">BTM Coin Balance</div>
+                    <div class="wallet-balance-amount">
+                        <i class="fa-solid fa-coins"></i>
+                        <span id="walletBtmVal">0.0000</span>
+                    </div>
+
+                    <div class="wallet-row">
+                        <span>Estimated USDT Value ($0.02/BTM)</span>
+                        <strong style="color:#10b981;" id="walletUsdtVal">$0.0000 USDT</strong>
+                    </div>
+
+                    <div class="wallet-row">
+                        <span>Base Rabbit Tokens (10k = 1 BTM)</span>
+                        <strong style="color:#f0b90b;" id="walletCoinVal">0</strong>
+                    </div>
+                </div>
+
+                <div class="wallet-actions">
+                    <button class="wallet-btn btn-deposit" onclick="triggerHoldNotice('Deposit')">
+                        <i class="fa-solid fa-arrow-down"></i>
+                        Deposit
+                    </button>
+                    <button class="wallet-btn btn-withdraw" onclick="triggerHoldNotice('Withdrawal')">
+                        <i class="fa-solid fa-arrow-up"></i>
+                        Withdraw
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- REWARD & STATUS MODAL -->
+        <div class="modal-overlay" id="rewardModal">
+            <div class="modal-card">
+                <img src="https://user18185.na.imgto.link/public/20260729/1000003362.avif" alt="Rabbit Coin" style="width:60px; height:60px; border-radius:50%; margin-bottom:12px;">
+                <h3 id="modalTitle" style="color:#ffffff; margin-bottom:6px;">REWARD!</h3>
+                <p id="modalRewardText" style="color:#f0b90b; font-size:1.1rem; font-weight:800; margin-bottom:16px;">+0 Coins</p>
+                <button class="spin-btn" style="margin:0 auto; width:100%;" onclick="closeModal()">OK</button>
+            </div>
+        </div>
+
+        <!-- FIXED BOTTOM NAVIGATION -->
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="showPage('home-page', this)">
+                <i class="fa-solid fa-house"></i>
+                <span>Home</span>
+            </div>
+            <div class="nav-item" onclick="showPage('task-page', this)">
+                <i class="fa-solid fa-list-check"></i>
+                <span>Task</span>
+            </div>
+            <div class="nav-item" onclick="showPage('market-page', this)">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Market</span>
+            </div>
+            <div class="nav-item" onclick="showPage('earn-page', this)">
+                <i class="fa-solid fa-coins"></i>
+                <span>Earn</span>
+            </div>
+            <div class="nav-item" onclick="showPage('wallet-page', this)">
+                <i class="fa-solid fa-wallet"></i>
+                <span>Wallet</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- YOUR FIREBASE CONFIGURATION ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyBImeODUa940I7UT15KHhrg5UnkhOb-RUg",
+            authDomain: "rabbit-57d2e.firebaseapp.com",
+            databaseURL: "https://rabbit-57d2e-default-rtdb.firebaseio.com",
+            projectId: "rabbit-57d2e",
+            storageBucket: "rabbit-57d2e.firebasestorage.app",
+            messagingSenderId: "190219659863",
+            appId: "1:190219659863:web:51dba84fd481626ddb1112",
+            measurementId: "G-YS07Q6BTHQ"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // Telegram Initialization
+        const tg = window.Telegram?.WebApp;
+        let userId = "USER_" + Math.floor(100000 + Math.random() * 900000);
+        let userName = "Gamer";
+
+        if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            userId = tg.initDataUnsafe.user.id.toString();
+            userName = tg.initDataUnsafe.user.first_name || "Gamer";
+        }
+
+        // Custom Avatar Setup
+        const storedAvatar = localStorage.getItem('user_custom_avatar');
+        if (storedAvatar) {
+            document.getElementById('userAvatarImg').src = storedAvatar;
+        }
+
+        function triggerAvatarUpload() {
+            document.getElementById('avatarFileInput').click();
+        }
+
+        function handleAvatarUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Img = e.target.result;
+                    document.getElementById('userAvatarImg').src = base64Img;
+                    localStorage.setItem('user_custom_avatar', base64Img);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Game State Variables
+        let coins = parseInt(localStorage.getItem('user_coins')) || 0;
+        let currentEnergy = 1000;
+        let boostActive = false;
+        let boostTimer = null;
+
+        // Rate Constants
+        const RABBIT_PER_BTM = 10000; // 10,000 Rabbit Tokens = 1 BTM
+        const BTM_PRICE_USDT = 0.02;  // 1 BTM = $0.02 USDT
+
+        // Track Watched Video Tasks
+        let watchedVideoAds = JSON.parse(localStorage.getItem('watched_video_ads_20')) || {};
+
+        // Level Definitions (Silver updated to earnPerTap: 10, profitPerHour: 1000)
+        const levels = [
+            { name: "Bronze", cap: 10000, earnPerTap: 2, maxEnergy: 1000, profitPerHour: 100 },
+            { name: "Silver", cap: 25000, earnPerTap: 10, maxEnergy: 2000, profitPerHour: 1000 },
+            { name: "Gold", cap: 50000, earnPerTap: 15, maxEnergy: 3000, profitPerHour: 2000 },
+            { name: "Platinum", cap: 100000, earnPerTap: 20, maxEnergy: 4000, profitPerHour: 3500 },
+            { name: "Diamond", cap: 250000, earnPerTap: 25, maxEnergy: 5000, profitPerHour: 5000 },
+            { name: "Grandmaster", cap: 1000000, earnPerTap: 35, maxEnergy: 6000, profitPerHour: 8000 },
+            { name: "Legendary", cap: Infinity, earnPerTap: 50, maxEnergy: 8000, profitPerHour: 10000 }
+        ];
+
+        let currentLevelIndex = 0;
+        let currentStatusText = "beginner";
+
+        // Daily Login Tracker
+        let currentLoginDay = parseInt(localStorage.getItem('login_day')) || 1;
+        let lastLoginDate = localStorage.getItem('last_login_date') || '';
+
+        // Real-time Database Sync
+        database.ref('users/' + userId).on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                if (data.coins !== undefined && data.coins > coins) {
+                    coins = data.coins;
+                }
+            } else {
+                database.ref('users/' + userId).set({
+                    id: userId,
+                    name: userName,
+                    coins: coins,
+                    lastActive: Date.now()
+                });
+            }
+            updateUI();
+        });
+
+        function syncToDatabase() {
+            database.ref('users/' + userId).update({
+                name: userName,
+                coins: coins,
+                lastActive: Date.now()
+            });
+        }
+
+        // DOM Elements
+        const coinBalance = document.getElementById('coinBalance');
+        const displayUserName = document.getElementById('displayUserName');
+        const userStatusTick = document.getElementById('userStatusTick');
+        const userRankTitle = document.getElementById('userRankTitle');
+        const earnPerTapEl = document.getElementById('earnPerTap');
+        const coinsToLevelUpEl = document.getElementById('coinsToLevelUp');
+        const profitPerHourEl = document.getElementById('profitPerHour');
+        const levelNameEl = document.getElementById('levelName');
+        const levelNumEl = document.getElementById('levelNum');
+        const progressBar = document.getElementById('progressBar');
+        const currentEnergyEl = document.getElementById('currentEnergy');
+        const maxEnergyEl = document.getElementById('maxEnergy');
+        const hamsterImg = document.getElementById('hamsterImg');
+        const clickArea = document.getElementById('clickArea');
+
+        displayUserName.innerText = userName;
+
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(0) + 'K';
+            return num;
+        }
+
+        function calculateLevel() {
+            for (let i = 0; i < levels.length; i++) {
+                if (coins < levels[i].cap || levels[i].cap === Infinity) {
+                    currentLevelIndex = i;
+                    break;
+                }
+            }
+        }
+
+        function updateUI() {
+            calculateLevel();
+            const currentLevel = levels[currentLevelIndex];
+
+            // Primary Calculations
+            const btmAmount = (coins / RABBIT_PER_BTM);
+            const usdtAmount = (btmAmount * BTM_PRICE_USDT);
+
+            // Home Balance Display
+            coinBalance.textContent = coins.toLocaleString();
+
+            levelNameEl.textContent = currentLevel.name;
+            levelNumEl.textContent = currentLevelIndex + 1;
+            userRankTitle.innerText = currentLevel.name;
+
+            // Reset Tick Classes
+            userStatusTick.className = "fa-solid fa-circle-check status-tick";
+
+            // Ticks and Status Logic
+            if (currentLevel.name === "Diamond") {
+                userStatusTick.classList.add('tick-blue');
+                currentStatusText = "good";
+            } else if (currentLevel.name === "Grandmaster") {
+                userStatusTick.classList.add('tick-red');
+                currentStatusText = "excellent";
+            } else if (currentLevel.name === "Legendary") {
+                userStatusTick.classList.add('tick-golden');
+                currentStatusText = "expert";
+            } else {
+                userStatusTick.classList.add('tick-white');
+                currentStatusText = "beginner";
+            }
+
+            earnPerTapEl.textContent = '+' + (boostActive ? 10 : currentLevel.earnPerTap);
+            profitPerHourEl.textContent = '+' + formatNumber(currentLevel.profitPerHour);
+
+            // Level Progress & Cap Update
+            if (currentLevel.cap === Infinity) {
+                coinsToLevelUpEl.textContent = "MAX";
+                progressBar.style.width = '100%';
+            } else {
+                coinsToLevelUpEl.textContent = formatNumber(currentLevel.cap);
+                const progressPercent = Math.min((coins / currentLevel.cap) * 100, 100);
+                progressBar.style.width = `${progressPercent}%`;
+            }
+
+            currentEnergyEl.textContent = currentEnergy;
+            maxEnergyEl.textContent = currentLevel.maxEnergy;
+
+            // Update Wallet Displays (BTM Main & USDT Calculated)
+            document.getElementById('walletBtmVal').innerText = btmAmount.toFixed(4);
+            document.getElementById('walletUsdtVal').innerText = `$${usdtAmount.toFixed(4)} USDT`;
+            document.getElementById('walletCoinVal').innerText = coins.toLocaleString();
+
+            localStorage.setItem('user_coins', coins);
+            checkSpinAvailability();
+            checkFlipAvailability();
+        }
+
+        function showStatusModal() {
+            document.getElementById('modalTitle').innerText = "PLAYER STATUS";
+            showPopUpReward(currentStatusText);
+        }
+
+        // Boost 1 Min Timing
+        function activateBoost() {
+            if (boostActive) return;
+
+            boostActive = true;
+            let timeLeft = 60;
+            const boostBtn = document.getElementById('boostBtn');
+            const boostText = document.getElementById('boostText');
+
+            boostBtn.disabled = true;
+
+            boostTimer = setInterval(() => {
+                timeLeft--;
+                boostText.innerText = `${timeLeft}s (+10)`;
+
+                if (timeLeft <= 0) {
+                    clearInterval(boostTimer);
+                    boostActive = false;
+                    boostText.innerText = "Boost";
+                    boostBtn.disabled = false;
+                    updateUI();
+                }
+            }, 1000);
+
+            updateUI();
+        }
+
+        // Tap Mechanics
+        hamsterImg.addEventListener('click', (e) => {
+            const currentLevel = levels[currentLevelIndex];
+            const addCoin = boostActive ? 10 : currentLevel.earnPerTap;
+            if (currentEnergy >= 2) {
+                coins += addCoin;
+                currentEnergy -= 2;
+                createFloatingText(e, `+${addCoin}`);
+                updateUI();
+                syncToDatabase();
+            } else {
+                alert("Low Energy!");
+            }
+        });
+
+        function createFloatingText(event, text) {
+            const rect = clickArea.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+            const floatingEl = document.createElement('div');
+            floatingEl.className = 'floating-text';
+            floatingEl.innerText = text;
+            floatingEl.style.left = `${x}px`;
+            floatingEl.style.top = `${y}px`;
+
+            clickArea.appendChild(floatingEl);
+            setTimeout(() => floatingEl.remove(), 700);
+        }
+
+        // Energy Regeneration
+        setInterval(() => {
+            const maxE = levels[currentLevelIndex].maxEnergy;
+            if (currentEnergy < maxE) {
+                currentEnergy = Math.min(currentEnergy + 10, maxE);
+                updateUI();
+            }
+        }, 3000);
+
+        // 30 Days Login Rewards Generator
+        function renderDailyLogin() {
+            const grid = document.getElementById('loginGrid');
+            grid.innerHTML = '';
+
+            for (let day = 1; day <= 30; day++) {
+                const rewardCoins = day === 1 ? 10 : day * 25;
+                const card = document.createElement('div');
+                card.className = `login-day-card ${day < currentLoginDay ? 'claimed' : ''} ${day === currentLoginDay ? 'active-day' : ''}`;
+                
+                card.innerHTML = `
+                    <div>Day ${day}</div>
+                    <div style="font-weight:700; color:#f0b90b; margin-top:2px;">+${rewardCoins}</div>
+                `;
+
+                if (day === currentLoginDay) {
+                    card.onclick = () => claimDailyReward(day, rewardCoins);
+                }
+
+                grid.appendChild(card);
+            }
+        }
+
+        function claimDailyReward(day, reward) {
+            const today = new Date().toDateString();
+            if (lastLoginDate === today) {
+                alert("Daily reward already claimed today!");
+                return;
+            }
+
+            coins += reward;
+            currentLoginDay++;
+            lastLoginDate = today;
+
+            localStorage.setItem('login_day', currentLoginDay);
+            localStorage.setItem('last_login_date', lastLoginDate);
+
+            updateUI();
+            syncToDatabase();
+            renderDailyLogin();
+            document.getElementById('modalTitle').innerText = "DAILY REWARD";
+            showPopUpReward(`+${reward} Daily Coins Claimed!`);
+        }
+
+        // STRICT 24-HOUR SPIN WHEEL SYSTEM
+        function checkSpinAvailability() {
+            const lastSpinTime = localStorage.getItem('last_spin_timestamp');
+            const now = Date.now();
+            const twentyFourHours = 24 * 60 * 60 * 1000;
+
+            const spinBtn = document.getElementById('spinBtn');
+            const spinNotice = document.getElementById('spinLockNotice');
+
+            if (lastSpinTime && (now - lastSpinTime < twentyFourHours)) {
+                spinBtn.disabled = true;
+                const remainingMs = twentyFourHours - (now - lastSpinTime);
+                const hours = Math.floor(remainingMs / (1000 * 60 * 60));
+                const mins = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
+                spinBtn.innerText = `Cooldown: ${hours}h ${mins}m`;
+                spinNotice.innerText = `Next spin available in ${hours}h ${mins}m`;
+                spinNotice.style.display = 'block';
+            } else {
+                spinBtn.disabled = false;
+                spinBtn.innerText = "Spin to Earn";
+                spinNotice.style.display = 'none';
+            }
+        }
+
+        let isSpinning = false;
+        function spinWheel() {
+            const lastSpinTime = localStorage.getItem('last_spin_timestamp');
+            const now = Date.now();
+            if (isSpinning || (lastSpinTime && (now - lastSpinTime < 24 * 60 * 60 * 1000))) return;
+
+            isSpinning = true;
+            document.getElementById('spinBtn').disabled = true;
+
+            const slices = [1, 8, 7, 6, 5, 4, 3, 2];
+            const randomIndex = Math.floor(Math.random() * slices.length);
+            const rewardUnit = slices[randomIndex];
+            const rewardCoins = rewardUnit * 100;
+
+            const anglePerSlice = 360 / slices.length;
+            const targetDegree = 360 * 5 + (randomIndex * anglePerSlice) + (anglePerSlice / 2);
+
+            const wheel = document.getElementById('wheel');
+            wheel.style.transform = `rotate(${targetDegree}deg)`;
+
+            setTimeout(() => {
+                coins += rewardCoins;
+                localStorage.setItem('last_spin_timestamp', Date.now());
+                updateUI();
+                syncToDatabase();
+                document.getElementById('modalTitle').innerText = "SPIN WIN";
+                showPopUpReward(`+${rewardCoins} Spin Reward Tokens!`);
+                isSpinning = false;
+            }, 4000);
+        }
+
+        // STRICT 24-HOUR CARD FLIP SYSTEM (1 FLIP PER 24 HOURS)
+        function checkFlipAvailability() {
+            const lastFlipTime = localStorage.getItem('last_flip_timestamp');
+            const now = Date.now();
+            const twentyFourHours = 24 * 60 * 60 * 1000;
+            const flipNotice = document.getElementById('flipLockNotice');
+
+            const isLocked = lastFlipTime && (now - lastFlipTime < twentyFourHours);
+
+            for (let i = 1; i <= 3; i++) {
+                const card = document.getElementById(`flipCard${i}`);
+                if (isLocked) {
+                    card.classList.add('disabled');
+                    card.innerText = "🔒";
+                } else if (!card.classList.contains('flipped')) {
+                    card.classList.remove('disabled');
+                    card.innerText = "?";
+                }
+            }
+
+            if (isLocked) {
+                const remainingMs = twentyFourHours - (now - lastFlipTime);
+                const hours = Math.floor(remainingMs / (1000 * 60 * 60));
+                const mins = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
+                flipNotice.innerText = `Next flip available in ${hours}h ${mins}m`;
+                flipNotice.style.display = 'block';
+            } else {
+                flipNotice.style.display = 'none';
+            }
+        }
+
+        function flipCard(el) {
+            const lastFlipTime = localStorage.getItem('last_flip_timestamp');
+            const now = Date.now();
+            if ((lastFlipTime && (now - lastFlipTime < 24 * 60 * 60 * 1000)) || el.classList.contains('flipped')) return;
+
+            const randomCoins = Math.floor(Math.random() * 200) + 50;
+            el.classList.add('flipped');
+            el.innerText = `+${randomCoins}`;
+            coins += randomCoins;
+
+            localStorage.setItem('last_flip_timestamp', Date.now());
+
+            updateUI();
+            syncToDatabase();
+            setTimeout(() => {
+                document.getElementById('modalTitle').innerText = "CARD BONUS";
+                showPopUpReward(`+${randomCoins} Card Bonus Tokens!`);
+            }, 300);
+        }
+
+        // Hold Notice for Wallet
+        function triggerHoldNotice(actionType) {
+            document.getElementById('modalTitle').innerText = "WALLET NOTICE";
+            showPopUpReward(`${actionType} is Currently Hold!`);
+        }
+
+        // Render 20 Video Tasks
+        function renderTasks() {
+            const container = document.getElementById('videoTasksContainer');
+            if(!container) return;
+            container.innerHTML = '';
+
+            for (let i = 1; i <= 20; i++) {
+                const isClaimed = watchedVideoAds[i] || false;
+                const taskDiv = document.createElement('div');
+                taskDiv.className = 'task-item';
+
+                taskDiv.innerHTML = `
+                    <div>
+                        <i class="fa-solid fa-circle-play" style="color:#f0b90b; margin-right:6px;"></i>
+                        <span>Watch Video Task ${i} (+20 Coins)</span>
+                    </div>
+                    <button class="task-btn ${isClaimed ? 'claimed-btn' : ''}" ${isClaimed ? 'disabled' : ''} onclick="watchVideoAdTask(${i})">
+                        ${isClaimed ? 'Claimed ✓' : 'Watch'}
+                    </button>
+                `;
+                container.appendChild(taskDiv);
+            }
+        }
+
+        // Watch Video Task Handler
+        function watchVideoAdTask(adIndex) {
+            if (watchedVideoAds[adIndex]) return;
+
+            if (typeof show_11453123 === 'function') {
+                show_11453123().then(() => {
+                    watchedVideoAds[adIndex] = true;
+                    localStorage.setItem('watched_video_ads_20', JSON.stringify(watchedVideoAds));
+                    
+                    coins += 20;
+                    updateUI();
+                    syncToDatabase();
+                    renderTasks();
+                    document.getElementById('modalTitle').innerText = "TASK COMPLETED";
+                    showPopUpReward('+20 Coins Claimed!');
+                }).catch((err) => {
+                    alert('Failed to load ad. Please try again.');
+                    console.error('Monetag error:', err);
+                });
+            } else {
+                // Testing fallback
+                watchedVideoAds[adIndex] = true;
+                localStorage.setItem('watched_video_ads_20', JSON.stringify(watchedVideoAds));
+                coins += 20;
+                updateUI();
+                syncToDatabase();
+                renderTasks();
+                document.getElementById('modalTitle').innerText = "TASK COMPLETED";
+                showPopUpReward('+20 Coins Claimed!');
+            }
+        }
+
+        // Navigation
+        function showPage(pageId, navItem) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            navItem.classList.add('active');
+
+            if (pageId === 'task-page') renderTasks();
+        }
+
+        function showPopUpReward(text) {
+            document.getElementById('modalRewardText').innerText = text;
+            document.getElementById('rewardModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('rewardModal').style.display = 'none';
+        }
+
+        // Initial Calls
+        renderDailyLogin();
+        renderTasks();
+        updateUI();
+        setInterval(() => {
+            checkSpinAvailability();
+            checkFlipAvailability();
+        }, 10000);
+    </script>
+</body>
+</html>
